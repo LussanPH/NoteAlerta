@@ -6,7 +6,7 @@ from security import get_hashed_password
 from models import Notificacao, Vigilancia_Estadual, Vigilancia_Regional, COADS, Superintendencias_Ceara, Municipios, Agente, Dados_UBS
 from relatorio_xlsx import xlsx_response, relatorio_consolidado, relatorio_notificacao
 from filtros import FiltrosRelatorio, filtros_relatorio
-from schemas import VigilanteEstadualSchema, VigilanteRegionalSchema, Notificacao_com_Coads_e_Superintendencia, NotificacaoSchema
+from schemas import VigilanteEstadualSchema, VigilanteRegionalSchema, Notificacao_com_Coads_e_Superintendencia, NotificacaoSchema, SuperintendenciaSchema
 
 
 
@@ -38,12 +38,23 @@ async def criar_vr(vr_schema : VigilanteRegionalSchema, session : Session = Depe
     if vr:
         raise HTTPException(status_code=400, detail="Vigilante Regional já cadastrado no sistema!")
 
+    if not session.get(Superintendencias_Ceara, vr_schema.superintendencia):
+        raise HTTPException(status_code=400, detail="Superintendência não encontrada.")
+
     senha_hashed = get_hashed_password(vr_schema.senha)
     vr_novo = Vigilancia_Regional(vr_schema.cpf, senha_hashed, vr_schema.nome, vr_schema.superintendencia)
     session.add(vr_novo)
     session.commit()
 
     return {'message': 'Vigilante Regional cadastrado com sucesso!'}
+
+
+
+@ve_router.get('/superintendencias', response_model=list[SuperintendenciaSchema])
+async def listar_superintendencias(session : Session = Depends(create_session)):
+    return session.scalars(
+        select(Superintendencias_Ceara).order_by(Superintendencias_Ceara.nome)
+    ).all()
 
 
 

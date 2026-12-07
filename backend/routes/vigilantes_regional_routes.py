@@ -6,7 +6,7 @@ from security import get_hashed_password
 from models import Notificacao, Vigilancia_Regional, Superintendencias_Ceara, Coordenador_Municipal, Municipios, COADS
 from relatorio_xlsx import xlsx_response, relatorio_consolidado, relatorio_notificacao
 from filtros import FiltrosRelatorio, filtros_relatorio
-from schemas import VigilanteRegionalSchema, CMSchema, Notificacao_com_Coads, NotificacaoSchema
+from schemas import VigilanteRegionalSchema, CMSchema, Notificacao_com_Coads, NotificacaoSchema, MunicipioSchema
 
 
 
@@ -18,18 +18,41 @@ vr_router = APIRouter(prefix='/vr', tags=['vr'], dependencies=[Depends(somente_V
 
 #Criação de conta CM
 @vr_router.post("/criar_conta_coordenador")
-async def criar_cm(cm_schema : CMSchema, session : Session = Depends(create_session)): 
+async def criar_cm(cm_schema : CMSchema, usuario = Depends(get_usuario), session : Session = Depends(create_session)):
     cm = session.query(Coordenador_Municipal).filter(Coordenador_Municipal.cpf == cm_schema.cpf).first()
 
     if cm:
         raise HTTPException(status_code=400, detail="Coordenador já cadastrado no sistema!")
-    
+
+    pertence = session.scalar(
+        select(Municipios.id)
+        .join(COADS, Municipios.fk_coads == COADS.id)
+        .where(
+            Municipios.municipio == cm_schema.municipio,
+            COADS.fk_superintendencia == usuario.superintendencia,
+        )
+    )
+
+    if not pertence:
+        raise HTTPException(status_code=400, detail="Município não pertence à sua superintendência.")
+
     senha_hashed = get_hashed_password(cm_schema.senha)
     cm_novo = Coordenador_Municipal(cm_schema.cpf, senha_hashed, cm_schema.nome, cm_schema.municipio)
     session.add(cm_novo)
     session.commit()
     
     return {"message": "Coordenador Municipal criado com sucesso!"}
+
+
+
+@vr_router.get('/municipios', response_model=list[MunicipioSchema])
+async def listar_municipios(usuario = Depends(get_usuario), session : Session = Depends(create_session)):
+    return session.scalars(
+        select(Municipios)
+        .join(COADS, Municipios.fk_coads == COADS.id)
+        .where(COADS.fk_superintendencia == usuario.superintendencia)
+        .order_by(Municipios.municipio)
+    ).all()
 
 
 
