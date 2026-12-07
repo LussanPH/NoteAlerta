@@ -6,7 +6,7 @@ from security import get_hashed_password
 from models import Notificacao, Coordenador_Municipal, UBS, Agente, Dados_UBS
 from relatorio_xlsx import xlsx_response, relatorio_consolidado, relatorio_notificacao
 from filtros import FiltrosRelatorio, filtros_relatorio
-from schemas import CMSchema, UBSSchema, AgenteSchema, Notificacao_com_Dados_UBS, NotificacaoSchema
+from schemas import CMSchema, UBSSchema, AgenteSchema, Notificacao_com_Dados_UBS, NotificacaoSchema, UBSDisponivelSchema
 from midias import remover_midias
 
 
@@ -34,18 +34,35 @@ async def criar_acs_ace(acs_ace_schema : AgenteSchema, session : Session = Depen
 
 #Criaçaõ de conta UBS
 @cm_router.post("/criar_conta_ubs")
-async def criar_ubs(ubs_schema : UBSSchema, session : Session = Depends(create_session)): 
+async def criar_ubs(ubs_schema : UBSSchema, usuario = Depends(get_usuario), session : Session = Depends(create_session)):
     ubs = session.query(UBS).filter(UBS.cpf == ubs_schema.cpf).first()
 
     if ubs:
         raise HTTPException(status_code=400, detail="Conta UBS já cadastrada no sistema!")
-    
+
+    dados_ubs = session.get(Dados_UBS, ubs_schema.ubs)
+
+    if not dados_ubs or dados_ubs.municipio != usuario.municipio:
+        raise HTTPException(status_code=400, detail="UBS não encontrada no seu município.")
+
     senha_hashed = get_hashed_password(ubs_schema.senha)
-    ubs_novo = UBS(senha_hashed, ubs_schema.nome, ubs_schema.ubs, ubs_schema.municipio, ubs_schema.cpf)
+    # O município vem do cadastro da UBS, não do que o cliente enviou
+    ubs_novo = UBS(senha_hashed, ubs_schema.nome, dados_ubs.id, dados_ubs.municipio, ubs_schema.cpf)
     session.add(ubs_novo)
     session.commit()
-    
+
     return {"message": "Conta UBS criada com sucesso!"}
+
+
+
+#UBS cadastradas no município do coordenador
+@cm_router.get("/dados_ubs", response_model=list[UBSDisponivelSchema])
+async def listar_dados_ubs(usuario = Depends(get_usuario), session : Session = Depends(create_session)):
+    return session.scalars(
+        select(Dados_UBS)
+        .where(Dados_UBS.municipio == usuario.municipio)
+        .order_by(Dados_UBS.nome)
+    ).all()
 
 
 

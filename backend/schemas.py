@@ -26,6 +26,16 @@ class UBSSchema(BaseModel):
     class Config:
         from_attributes = True
 
+#Schema de saída de uma UBS cadastrada (lista suspensa na criação da conta UBS)
+class UBSDisponivelSchema(BaseModel):
+    id: int
+    nome: str
+    municipio: str
+
+    class Config:
+        from_attributes = True
+
+
 #Schema de um anexo (imagem, vídeo ou documento) de uma notificação
 class MidiaSchema(BaseModel):
     id: int
@@ -90,6 +100,24 @@ class VigilanteRegionalSchema(BaseModel):
     cpf: str
     senha: str
     superintendencia: int
+
+    class Config:
+        from_attributes = True
+
+
+#Schema de saída de um Município (lista suspensa na criação do Vigilante Municipal)
+class MunicipioSchema(BaseModel):
+    id: int
+    municipio: str
+
+    class Config:
+        from_attributes = True
+
+
+#Schema de saída de uma Superintendência (lista suspensa na criação do Vigilante Regional)
+class SuperintendenciaSchema(BaseModel):
+    id: int
+    nome: str
 
     class Config:
         from_attributes = True
