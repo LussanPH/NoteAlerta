@@ -27,7 +27,7 @@ services:
       REMOTE_DATABASE_URL: ${REMOTE_DATABASE_URL}
       PGPASSWORD: ${POSTGRES_PASSWORD}
     command: >
-      sh -c 'pg_dump -Fc --no-owner --no-acl "$$REMOTE_DATABASE_URL" |
+      sh -c 'pg_dump -Fc --no-owner --no-acl --schema=public "$$REMOTE_DATABASE_URL" |
       pg_restore --no-owner --clean --if-exists
       -h db-test -U ${POSTGRES_USER} -d ${POSTGRES_DB}'
 
