@@ -77,10 +77,15 @@ class NotificacaoSchema(BaseModel):
 class DadosUBSSchema(BaseModel):
     nome: str
     municipio: str
-    estado: str
 
     class Config:
         from_attributes = True
+
+
+#Schema de criação de uma UBS pelo Vigilante Estadual (o estado é definido pelo backend)
+class NovaUBSSchema(BaseModel):
+    nome: str
+    municipio: str
 
 
 #Schema dos dados do Coordenador Municipal

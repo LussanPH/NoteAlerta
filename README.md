@@ -71,7 +71,7 @@ Cada perfil tem um prefixo de rotas próprio, protegido por uma dependência que
 | Relatórios     | [ReportLab](https://docs.reportlab.com/)                      | Geração de PDFs                                         |
 | Pacotes        | [uv](https://docs.astral.sh/uv/)                              | Gerenciamento de dependências e ambiente virtual        |
 | Containers     | [Docker](https://www.docker.com/)                             | Banco Postgres local                                    |
-| Deploy         | [Render](https://render.com/)                                 | Hospedagem da API e do banco em produção                |
+| Deploy         | [Render](https://render.com/) e [Supabase](https://supabase.com/) | API no Render e banco de produção no Supabase    |
 
 ## Estrutura do projeto
 
@@ -151,13 +151,15 @@ CLOUDINARY_API_SECRET=...
 docker compose up -d db-test
 ```
 
-> O container `db_test` (Postgres 16) expõe a porta **5433** do host para não conflitar com um Postgres instalado nativamente na porta 5432. O volume `pgdata_test` mantém os dados quando o container é recriado.
+> O container `db_test` (Postgres 17) expõe a porta **5433** do host para não conflitar com um Postgres instalado nativamente na porta 5432. O volume `pgdata_test` mantém os dados quando o container é recriado.
 
 Opcionalmente, para clonar um banco remoto (por exemplo, o de produção) para o container local, defina `REMOTE_DATABASE_URL` no `.env` e execute o serviço do perfil `tools`:
 
 ```bash
 docker compose --profile tools run --rm db-clone
 ```
+
+> Para o Supabase, use em `REMOTE_DATABASE_URL` a string da **Session pooler** (porta 5432), disponível no botão **Connect** do projeto, começando com `postgresql://`. A conexão direta usa IPv6, que o Docker em geral não alcança. Apenas o schema `public` é copiado.
 
 > ⚠️ Evite clonar dados reais de produção para o ambiente de desenvolvimento (veja [Segurança e dados sensíveis](#segurança-e-dados-sensíveis)).
 
@@ -308,6 +310,8 @@ A resposta traz `access_token`, `refresh_token`, `type_token` (`Bearer`) e os da
 | ------ | -------------------------------------------------- | ------------------------------------------------------ |
 | `POST` | `/ve/criar_conta_ve`                               | Cria a conta de um Vigilante Estadual                  |
 | `POST` | `/ve/criar_conta_vr`                               | Cria a conta de um Vigilante Regional                  |
+| `POST` | `/ve/criar_ubs`                                    | Cadastra uma nova UBS (nome e município)               |
+| `GET`  | `/ve/dados_ubs`                                    | Lista as UBS cadastradas em todos os municípios        |
 | `GET`  | `/ve/notificacoes`                                 | Lista as notificações de todo o estado, com COADS e superintendência |
 | `GET`  | `/ve/exportar_relatorio`                           | Exporta os dados das notificações                      |
 | `GET`  | `/ve/exportar_relatorio/pdf`                       | Gera o relatório consolidado em PDF                    |
@@ -317,7 +321,7 @@ A resposta traz `access_token`, `refresh_token`, `type_token` (`Bearer`) e os da
 
 ## Deploy
 
-O backend é hospedado no **Render**, com banco PostgreSQL gerenciado.
+O backend é hospedado no **Render**, e o banco PostgreSQL de produção fica no **Supabase**.
 
 | Configuração  | Valor                                                                                                                          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------ |

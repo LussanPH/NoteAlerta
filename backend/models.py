@@ -174,12 +174,10 @@ class Dados_UBS(Base):
     id = Column("id", Integer, primary_key=True, autoincrement=True)
     nome = Column("nome", String, nullable=False)
     municipio = Column("municipio", String, nullable=False)
-    estado = Column("estado", String, nullable=False)
 
-    def __init__(self, nome, municipio, estado):
+    def __init__(self, nome, municipio):
         self.nome = nome
         self.municipio = municipio
-        self.estado = estado
 
 
 

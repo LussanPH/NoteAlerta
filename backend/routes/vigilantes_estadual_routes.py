@@ -1,14 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, selectinload
-from sqlalchemy import select
+from sqlalchemy import func, select
 from dependencies import create_session, get_usuario, somente_VE
 from security import get_hashed_password
 from models import Notificacao, Vigilancia_Estadual, Vigilancia_Regional, COADS, Superintendencias_Ceara, Municipios, Agente, Dados_UBS
 from relatorio_xlsx import xlsx_response, relatorio_consolidado, relatorio_notificacao
 from filtros import FiltrosRelatorio, filtros_relatorio
-from schemas import VigilanteEstadualSchema, VigilanteRegionalSchema, Notificacao_com_Coads_e_Superintendencia, NotificacaoSchema, SuperintendenciaSchema
+from schemas import VigilanteEstadualSchema, VigilanteRegionalSchema, Notificacao_com_Coads_e_Superintendencia, NotificacaoSchema, SuperintendenciaSchema, NovaUBSSchema, UBSDisponivelSchema
 
 
+# A tabela Municipios só contém municípios do Ceará
+ESTADO = "Ceará"
 
 ve_router = APIRouter(prefix="/ve", tags=['ve'], dependencies=[Depends(somente_VE)])
 
@@ -47,6 +49,50 @@ async def criar_vr(vr_schema : VigilanteRegionalSchema, session : Session = Depe
     session.commit()
 
     return {'message': 'Vigilante Regional cadastrado com sucesso!'}
+
+
+
+#Cadastro de uma UBS (tabela Dados_UBS), não de uma conta UBS
+@ve_router.post('/criar_ubs')
+async def criar_ubs(ubs_schema : NovaUBSSchema, session : Session = Depends(create_session)):
+    nome = ubs_schema.nome.strip()
+
+    if not nome:
+        raise HTTPException(status_code=400, detail="Nome da UBS obrigatório.")
+
+    # Mesma grafia da tabela Municipios: o Vigilante Municipal busca as UBS pelo texto do município
+    municipio = session.scalar(
+        select(Municipios.municipio).where(Municipios.municipio == ubs_schema.municipio)
+    )
+
+    if not municipio:
+        raise HTTPException(status_code=400, detail="Município não encontrado.")
+
+    ubs_existente = session.scalar(
+        select(Dados_UBS.id).where(
+            Dados_UBS.municipio == municipio,
+            func.lower(Dados_UBS.nome) == func.lower(nome),
+        )
+    )
+
+    if ubs_existente:
+        raise HTTPException(status_code=400, detail="UBS já cadastrada neste município!")
+
+    session.add(Dados_UBS(nome, municipio))
+    session.commit()
+
+    return {'message': 'UBS cadastrada com sucesso!'}
+
+
+
+#UBS cadastradas em todos os municípios
+@ve_router.get('/dados_ubs', response_model=list[UBSDisponivelSchema])
+async def listar_dados_ubs(session : Session = Depends(create_session)):
+    # Só as colunas exibidas na lista
+    return session.execute(
+        select(Dados_UBS.id, Dados_UBS.nome, Dados_UBS.municipio)
+        .order_by(Dados_UBS.nome, Dados_UBS.municipio)
+    ).all()
 
 
 
